@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E141D">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Общий кадр">
+<meta property="og:description" content="Откройте, чтобы увидеть камеру и сделать общее фото.">
+<title>Общий кадр — камера на другом телефоне</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --dark:#1B3459; --blue:#3977D5; --muted:#4A5D7A; --border:#D5DFEE; --bg:#F5F8FD; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --dark:#E6EDF7; --blue:#6EA1EE; --muted:#9FB0C8; --border:#2E3B50; --bg:#121821; --card:#18202C; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--dark); font: 16px/1.5 Inter, system-ui, -apple-system, sans-serif; }
+  button, .btn { font: inherit; font-weight: 600; min-height: 48px; padding: 10px 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: var(--dark); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  .primary { background: #2F69C2; border-color: #2F69C2; color: #fff; }
+  button:disabled { opacity: .45; }
+  :focus-visible { outline: 3px solid #8DB8F8; outline-offset: 2px; }
+  #home { max-width: 560px; margin: 0 auto; padding: 24px 16px 40px; }
+  #home h1 { font-size: 28px; line-height: 1.2; margin: 20px 0 8px; }
+  #home p { color: var(--muted); margin: 0 0 20px; }
+  #home a.back { color: var(--blue); text-decoration: none; display: inline-block; padding: 8px 0; }
+  #home .primary { width: 100%; min-height: 56px; font-size: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px; margin-top: 16px; }
+  .card ol { margin: 0; padding-left: 20px; } .card li + li { margin-top: 8px; }
+  .err { color: #C2362B; font-weight: 600; margin-top: 14px; } @media (prefers-color-scheme: dark) { .err { color: #FF9A90; } }
+
+  #cam { position: fixed; inset: 0; height: 100dvh; background: #0E141D; color: #fff; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #cam button { background: #243042; border-color: #243042; color: #fff; }
+  .top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+  #status { flex: 1; min-width: 0; font-size: 15px; line-height: 1.3; }
+  .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  video.mirror { transform: scaleX(-1); }
+  #count { position: absolute; inset: 0; display: grid; place-items: center; font-size: min(48vw, 48vh); font-weight: 700; color: #fff; -webkit-text-stroke: 3px #0E141D; paint-order: stroke fill; pointer-events: none; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.on { animation: f .35s; } @keyframes f { from { opacity: .9; } to { opacity: 0; } }
+  #wait { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 28px; gap: 10px; background: #0E141D; }
+  #wait b { font-size: 20px; } #wait span { color: #B8C6DA; max-width: 34ch; }
+  .controls { padding: 10px 12px 14px; display: grid; gap: 10px; }
+  .opts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+  #cam .opts button { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+  #zoomRow { display: flex; align-items: center; gap: 12px; font-size: 15px; } #zoomRow input { flex: 1; height: 32px; accent-color: #8DB8F8; } #zoomVal { min-width: 4ch; }
+  .shoot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  #cam #shot { width: 76px; height: 76px; border-radius: 50%; background: #fff; border: 6px solid #6C7C93; padding: 0; }
+  #galBtn { justify-self: start; width: 56px; height: 56px; padding: 0; overflow: hidden; } #galBtn img { width: 100%; height: 100%; object-fit: cover; }
+  #mirror, #flip { justify-self: end; font-size: 15px; padding: 8px 12px; }
+  @media (orientation: landscape) and (max-height: 520px) { #cam { display: grid; grid-template: auto 1fr / 1fr 250px; } .stage { grid-row: 1 / 3; } .controls { align-content: center; } .top { grid-column: 2; grid-row: 1; flex-wrap: wrap; } }
+
+  dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--dark); width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; overflow: auto; }
+  dialog::backdrop { background: rgba(8, 12, 18, .7); }
+  dialog h2 { font-size: 21px; margin: 0 0 4px; } dialog p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+  .stack { display: grid; gap: 10px; }
+  #qr { background: #fff; border-radius: 12px; padding: 4px; width: min(210px, 34dvh); margin: 0 auto 14px; } #qr img { width: 100%; display: block; image-rendering: pixelated; }
+  #gal { width: min(720px, calc(100vw - 24px)); }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  #grid figure { margin: 0; } #grid img { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #0E141D; border-radius: 12px; display: block; }
+  #grid button { width: 100%; margin-top: 6px; min-height: 44px; padding: 6px; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { #flash.on { animation: none; } }
+</style>
+</head>
+<body>
+<main id="home">
+  <a class="back" href="../">← Все утилиты</a>
+  <h1>Общий кадр</h1>
+  <p>Поставьте телефон, а картинку с его камеры смотрите на другом. Оттуда же можно сделать снимок.</p>
+  <button class="primary" id="start">Включить камеру</button>
+  <div class="err" id="err" role="alert" hidden></div>
+  <button id="oldBtn" style="width:100%;margin-top:10px" hidden></button>
+  <div class="card"><ol>
+    <li>Включите камеру и отправьте другу ссылку или покажите QR-код.</li>
+    <li>Поставьте телефон. Не сворачивайте страницу и не гасите экран.</li>
+    <li>Друг видит кадр, нажимает на кнопку, идёт отсчёт, и телефон снимает.</li>
+  </ol></div>
+  <div class="card">Камеру видит любой, у кого есть ссылка, пока эта страница открыта. Звук не передаётся. Снимки хранятся в телефоне и отправляются только тем, кто подключён.</div>
+</main>
+
+<section id="cam" hidden>
+  <div class="top"><div id="status" role="status"></div><button id="invite">Пригласить</button><button id="stop">Выйти</button></div>
+  <div class="stage">
+    <video id="video" autoplay muted playsinline></video>
+    <div id="wait" hidden><b id="waitT"></b><span id="waitS"></span></div>
+    <div id="count" aria-live="assertive"></div><div id="flash"></div>
+  </div>
+  <div class="controls">
+    <label id="zoomRow" hidden>Зум <input type="range" id="zoom"><span id="zoomVal"></span></label>
+    <div class="opts"><button id="timer"></button><button id="series"></button></div>
+    <div class="shoot"><button id="galBtn" aria-label="Снимки"></button><button id="shot" aria-label="Сделать снимок"></button><button id="mirror">Зеркало</button><button id="flip">Сменить</button></div>
+  </div>
+</section>
+
+<dialog id="share">
+  <h2>Покажите камеру другу</h2><p>Друг рядом? Пусть наведёт камеру на код.</p>
+  <div id="qr"></div>
+  <div class="stack"><a class="btn primary" id="tg" target="_blank" rel="noopener">Отправить в Telegram</a><button id="copy">Скопировать ссылку</button><button data-close>Закрыть</button></div>
+</dialog>
+<dialog id="gal">
+  <h2>Снимки</h2><p id="galNote"></p><div id="grid"></div>
+  <div class="stack"><button id="clear">Удалить все</button><button class="primary" data-close>Закрыть</button></div>
+</dialog>
+
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const room = q.get('r') || q.get('tgWebAppStartParam');   // второе — если страницу откроют как Telegram Mini App
+const viewer = /^[\w-]{10,64}$/.test(room || '');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const status = t => { $('status').textContent = t; };
+const TIMERS = [3, 5, 10, 0];
+let timer = 5, series = 1, photos = [], wake;
+
+/* ---------- общее ---------- */
+async function keepAwake() { try { if (document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch {} }
+function showOpts() { $('timer').textContent = timer ? `Таймер: ${timer} с` : 'Без таймера'; $('series').textContent = series > 1 ? 'Серия: 3 фото' : 'Одно фото'; }
+$('timer').onclick = () => { timer = TIMERS[(TIMERS.indexOf(timer) + 1) % TIMERS.length]; showOpts(); };
+$('series').onclick = () => { series = series > 1 ? 1 : 3; showOpts(); };
+function showCount(n) { $('count').textContent = n || ''; }
+function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+function wait(t, s = '') { $('wait').hidden = !t; $('waitT').textContent = t || ''; $('waitS').textContent = s; }
+function showZoom(z) {
+  $('zoomRow').hidden = !z; if (!z) return;
+  Object.assign($('zoom'), { min: z.min, max: z.max, step: z.step }); $('zoom').value = z.value; $('zoomVal').textContent = (+z.value).toFixed(1) + '×';
+}
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+/* ---------- снимки ---------- */
+const db = fn => new Promise((ok, no) => {
+  const o = indexedDB.open('group-camera', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('p', { autoIncrement: true });
+  o.onerror = () => no(o.error);
+  o.onsuccess = () => { const tx = o.result.transaction('p', 'readwrite'), r = fn(tx.objectStore('p')); tx.oncomplete = () => { ok(r.result); o.result.close(); }; tx.onerror = tx.onabort = () => { no(tx.error); o.result.close(); }; };
+});
+function addPhoto(p) { photos.push({ ...p, url: URL.createObjectURL(p.blob) }); drawPhotos(); }
+function drawPhotos() {
+  const last = photos.at(-1); $('galBtn').replaceChildren(); $('galBtn').style.visibility = last ? '' : 'hidden';
+  if (last) { const i = new Image(); i.src = last.url; i.alt = ''; $('galBtn').append(i); }
+  $('grid').replaceChildren(...photos.slice().reverse().map(p => {
+    const f = document.createElement('figure'), i = new Image(), b = document.createElement('button');
+    i.src = p.url; i.alt = 'Снимок'; b.textContent = 'Сохранить'; b.onclick = () => save(p); f.append(i, b);
+    const file = new File([p.blob], p.name, { type: p.blob.type });
+    if (navigator.canShare?.({ files: [file] })) { const s = document.createElement('button'); s.textContent = 'Поделиться'; s.onclick = () => navigator.share({ files: [file] }).catch(() => {}); f.append(s); }
+    return f;
+  }));
+  $('galNote').textContent = viewer ? 'Это копии до 2048 точек. Оригиналы остались на телефоне с камерой. Если фото не сохраняется внутри Telegram, откройте ссылку в браузере до съёмки.' : 'Пока снимки лежат только внутри этой страницы. Нажмите «Сохранить», чтобы они попали в папку «Загрузки».';
+  $('oldBtn').hidden = viewer || !photos.length; $('oldBtn').textContent = `Прошлые снимки: ${photos.length}`;
+}
+function save(p) { const a = document.createElement('a'); a.href = p.url; a.download = p.name; document.body.append(a); a.click(); a.remove(); }
+$('galBtn').onclick = $('oldBtn').onclick = () => $('gal').showModal();
+$('clear').onclick = async () => {
+  if ($('clear').dataset.sure !== '1') { $('clear').dataset.sure = '1'; $('clear').textContent = 'Точно удалить? Нажмите ещё раз'; setTimeout(() => { $('clear').dataset.sure = ''; $('clear').textContent = 'Удалить все'; }, 4000); return; }
+  if (!viewer) await db(s => s.clear()).catch(() => {});
+  photos.forEach(p => URL.revokeObjectURL(p.url)); photos = []; drawPhotos(); $('gal').close();
+};
+
+/* ---------- телефон с камерой ---------- */
+let stream, facing = 'environment', peer, id, busy = false, audio, live = false, opening = false;
+const viewers = new Map();   // conn -> { call, seen }
+const send = m => viewers.forEach((v, c) => { if (c.open) c.send(m); });
+const track = () => stream?.getVideoTracks()[0];
+function zoomInfo() { const t = track(), z = t?.getCapabilities?.().zoom; return z && z.max > z.min ? { min: z.min, max: Math.min(z.max, 8), step: z.step || .1, value: t.getSettings().zoom ?? 1 } : null; }
+function setZoom(v) {
+  const z = zoomInfo(); if (!z || !Number.isFinite(v)) return;
+  z.value = Math.min(z.max, Math.max(z.min, v));
+  track().applyConstraints({ advanced: [{ zoom: z.value }] }).then(() => { showZoom(z); send({ t: 'zoom', z }); }).catch(() => {});
+}
+async function openCamera() {
+  if (opening) return; opening = true;
+  try {
+    stream?.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+    if (!live) { stream.getTracks().forEach(t => t.stop()); return; }
+    $('video').srcObject = stream; showZoom(zoomInfo()); send({ t: 'zoom', z: zoomInfo() });
+    track().onended = () => { if (live && document.visibilityState === 'visible') openCamera().catch(camError); };
+    viewers.forEach(v => v.call?.peerConnection?.getSenders().forEach(s => s.replaceTrack(track()).catch(() => {})));
+  } finally { opening = false; }
+}
+function camError(e) {
+  leave();
+  $('err').hidden = false;
+  $('err').textContent = e?.name === 'NotAllowedError' ? 'Нет доступа к камере. Разрешите его в настройках сайта (значок слева от адреса). Если страница открыта внутри Telegram, откройте её в Chrome.'
+    : e?.name === 'NotReadableError' ? 'Камера занята другим приложением. Закройте его и попробуйте снова.'
+    : 'Камера не открылась. Откройте эту страницу в Chrome и попробуйте снова.';
+}
+function hostStatus() { const n = viewers.size; status(n ? `Подключено: ${n}` : peer?.open ? 'Ждём друга' : 'Подключаемся к сети…'); }
+function newId() { return 'ok-' + [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function drop(c) { const v = viewers.get(c); if (!v) return; viewers.delete(c); v.call?.close(); c.close(); hostStatus(); }
+function openPeer() {
+  const p = peer = new Peer(id, { debug: 0 });
+  p.on('open', () => { if (p === peer) hostStatus(); });
+  p.on('connection', c => {
+    c.on('open', () => {
+      if (!live) return c.close();
+      const v = { seen: Date.now(), call: p.call(c.peer, stream) }; viewers.set(c, v);
+      c.send({ t: 'zoom', z: zoomInfo() }); hostStatus(); if ($('share').open) $('share').close();
+    });
+    c.on('data', m => {
+      const v = viewers.get(c); if (!v || !m) return; v.seen = Date.now();
+      if (m.t === 'shoot') shoot(TIMERS.includes(m.timer) ? m.timer : 5, m.series === 3 ? 3 : 1);
+      if (m.t === 'zoom') setZoom(+m.v);
+    });
+    c.on('close', () => drop(c)); c.on('error', () => drop(c));
+  });
+  p.on('disconnected', () => { hostStatus(); setTimeout(() => { if (live && p === peer && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
+  p.on('error', e => {
+    if (!live || p !== peer || e.type === 'peer-unavailable' || e.type === 'webrtc') return;
+    hostStatus();
+    if (p.destroyed) setTimeout(() => { if (live && p === peer) openPeer(); }, 3000);
+  });
+}
+function beep(f, d = .12) { try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = .35; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + d); } catch {} }
+async function grab() {
+  const t = track();
+  if (window.ImageCapture && t?.readyState === 'live') {
+    try {
+      const b = await Promise.race([new ImageCapture(t).takePhoto(), sleep(5000).then(() => { throw 0; })]);
+      if (b?.size) { (await createImageBitmap(b)).close(); return b; }
+    } catch {}
+  }
+  const v = $('video'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('empty')), 'image/jpeg', .95));
+}
+async function small(blob) {
+  const b = await createImageBitmap(blob), k = Math.min(1, 2048 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+  c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .88));
+}
+async function shoot(sec, n) {
+  if (busy || !live) return; busy = true; $('shot').disabled = true; send({ t: 'busy', v: true });
+  try {
+    for (let i = sec; i > 0; i--) { showCount(i); send({ t: 'count', n: i }); beep(i === 1 ? 1200 : 800); await sleep(1000); if (!live) return; }
+    showCount(0); send({ t: 'count', n: 0 });
+    const shots = [];
+    for (let i = 0; i < n; i++) {
+      if (i) await sleep(600);
+      const blob = await grab(); flash(); send({ t: 'flash' }); beep(1800, .06);
+      const p = { blob, name: `obshiy-kadr-${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}-${i + 1}.${blob.type === 'image/png' ? 'png' : 'jpg'}` };
+      await db(s => s.add(p)).catch(() => status('Снимок не записан в память. Сохраните его сразу')); addPhoto(p); shots.push(p);
+    }
+    for (const p of shots) { if (!viewers.size) break; const s = await small(p.blob); send({ t: 'photo', name: p.name.replace(/png$/, 'jpg'), data: await s.arrayBuffer() }); }
+  } catch { status('Снимок не получился, попробуйте ещё раз'); send({ t: 'fail' }); }
+  finally { busy = false; $('shot').disabled = false; showCount(0); send({ t: 'busy', v: false }); }
+}
+function leave() {
+  live = false; send({ t: 'bye' }); const p = peer; peer = null; setTimeout(() => p?.destroy(), 300); viewers.clear();
+  stream?.getTracks().forEach(t => t.stop()); stream = null; wake?.release?.().catch(() => {}); if ($('share').open) $('share').close();
+  $('cam').hidden = true; $('home').hidden = false;
+}
+async function startHost() {
+  $('err').hidden = true; $('start').disabled = true; live = true; id = newId();
+  try { audio ||= new AudioContext(); audio.resume(); } catch {}
+  try { await openCamera(); } catch (e) { $('start').disabled = false; return camError(e); }
+  $('start').disabled = false; $('home').hidden = true; $('cam').hidden = false; keepAwake(); openPeer(); hostStatus();
+  const link = new URL('./', location.href); link.search = '?r=' + id; link.hash = '';
+  const code = qrcode(0, 'M'); code.addData(link.href); code.make(); const i = new Image(); i.src = code.createDataURL(6, 12); i.alt = 'QR-код со ссылкой на камеру'; $('qr').replaceChildren(i);
+  $('tg').href = 'https://t.me/share/url?url=' + encodeURIComponent(link.href) + '&text=' + encodeURIComponent('Открой: увидишь мою камеру и сделаешь общее фото');
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link.href); $('copy').textContent = 'Скопировано'; } catch { prompt('Скопируйте ссылку', link.href); } setTimeout(() => $('copy').textContent = 'Скопировать ссылку', 2000); };
+  $('share').showModal();
+}
+
+/* ---------- телефон друга ---------- */
+let vp, vc, seen = 0, gotVideo = false, fails = 0, ended = false, attempt = 0, began = 0;
+function connect() {
+  if (ended) return;
+  const my = ++attempt; vp?.destroy(); gotVideo = false; seen = began = Date.now(); $('shot').disabled = true;
+  wait('Подключаемся к камере…', fails > 1 ? 'Не получается? Подключите этот телефон к точке доступа Wi-Fi на телефоне с камерой. И проверьте, что там открыта страница.' : '');
+  const p = vp = new Peer({ debug: 0 }), ok = () => my === attempt && !ended;
+  const again = () => { if (!ok()) return; attempt++; fails++; setTimeout(connect, 2500); };
+  p.on('error', again);
+  p.on('open', () => {
+    if (!ok()) return;
+    const c = vc = p.connect(room, { reliable: true });
+    c.on('data', m => { if (ok()) { seen = Date.now(); onMsg(m || {}); } }); c.on('close', again); c.on('error', again);
+  });
+  p.on('call', call => {
+    if (call.peer !== room) return call.close();
+    call.on('stream', s => { if (!ok()) return; $('video').srcObject = s; $('video').play().catch(() => {}); });
+    call.answer();
+  });
+}
+$('video').addEventListener('playing', () => { if (viewer && !ended && vc?.open) { gotVideo = true; fails = 0; wait(''); $('shot').disabled = false; status('Камера подключена'); } });
+function onMsg(m) {
+  if (m.t === 'zoom') showZoom(m.z);
+  if (m.t === 'count') showCount(m.n);
+  if (m.t === 'flash') flash();
+  if (m.t === 'busy') { $('shot').disabled = m.v; if (m.v) status('Смотрим в камеру!'); else { showCount(0); if (gotVideo) status('Камера подключена'); } }
+  if (m.t === 'fail') status('Снимок не получился');
+  if (m.t === 'photo') addPhoto({ blob: new Blob([m.data], { type: 'image/jpeg' }), name: String(m.name) });
+  if (m.t === 'hidden') status(m.v ? 'Страница с камерой свёрнута. Откройте её на том телефоне' : 'Камера подключена');
+  if (m.t === 'bye') { ended = true; vp.destroy(); $('shot').disabled = true; status('Камера выключена'); wait('Камера выключена', photos.length ? 'Снимки можно открыть слева внизу.' : 'Попросите новую ссылку.'); }
+}
+
+/* ---------- запуск ---------- */
+setInterval(() => {
+  if (viewer) { if (!ended) { if (vc?.open) vc.send({ t: 'ping' }); if (Date.now() - seen > 15000 || (!gotVideo && Date.now() - began > 20000)) { fails++; connect(); } } }
+  else { send({ t: 'ping' }); viewers.forEach((v, c) => { if (Date.now() - v.seen > 30000) drop(c); }); }
+}, 2000);
+document.addEventListener('visibilitychange', () => {
+  const on = document.visibilityState === 'visible';
+  if (viewer) { if (on) { keepAwake(); $('video').play().catch(() => {}); } return; }
+  if (!live) return; send({ t: 'hidden', v: !on });
+  if (on) { keepAwake(); audio?.resume(); viewers.forEach(v => v.seen = Date.now()); if (track()?.readyState !== 'live') openCamera().catch(camError); if (peer?.disconnected && !peer.destroyed) peer.reconnect(); }
+});
+addEventListener('pagehide', () => { if (live) send({ t: 'bye' }); });
+$('zoom').oninput = () => { const v = +$('zoom').value; $('zoomVal').textContent = v.toFixed(1) + '×'; };
+$('zoom').onchange = () => { const v = +$('zoom').value; viewer ? vc?.open && vc.send({ t: 'zoom', v }) : setZoom(v); };
+$('shot').onclick = () => viewer ? vc?.open && vc.send({ t: 'shoot', timer, series }) : shoot(timer, series);
+$('mirror').onclick = () => $('mirror').setAttribute('aria-pressed', $('video').classList.toggle('mirror'));
+$('flip').onclick = async () => { if (busy || opening) return; facing = facing === 'user' ? 'environment' : 'user'; try { await openCamera(); } catch (e) { camError(e); } };
+$('invite').onclick = () => $('share').showModal();
+$('start').onclick = startHost;
+$('mirror').hidden = !viewer; $('flip').hidden = $('invite').hidden = viewer;
+$('stop').onclick = leave; $('stop').hidden = viewer;
+showOpts(); drawPhotos();
+if (viewer) { $('home').hidden = true; $('cam').hidden = false; status('Общий кадр'); keepAwake(); document.addEventListener('click', keepAwake, { once: true }); connect(); }
+else db(s => s.getAll()).then(a => a.forEach(addPhoto)).catch(() => {});
+</script>
+</body>
+</html>
